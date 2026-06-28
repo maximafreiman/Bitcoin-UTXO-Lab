@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitcoin UTXO Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== DESIGN TOKENS ===== */
+:root {
+  --color-purple-400: #a78bfa;
+  --color-purple-500: #8b5cf6;
+  --color-purple-600: #7c3aed;
+
+  --color-neutral-0:   #ffffff;
+  --color-neutral-50:  #f9fafb;
+  --color-neutral-300: #d1d5db;
+  --color-neutral-400: #9ca3af;
+  --color-neutral-500: #6b7280;
+  --color-neutral-600: #4b5563;
+  --color-neutral-700: #374151;
+  --color-neutral-800: #1f2937;
+  --color-neutral-850: #18212f;
+  --color-neutral-900: #111827;
+  --color-neutral-925: #0d1117;
+  --color-neutral-950: #030712;
+
+  --color-bitcoin-500: #f7931a;
+  --color-green-500:   #22c55e;
+  --color-red-500:     #ef4444;
+  --color-amber-500:   #f59e0b;
+  --color-blue-500:    #3b82f6;
+
+  --bg-base:      var(--color-neutral-925);
+  --bg-surface-0: var(--color-neutral-900);
+  --bg-surface-1: var(--color-neutral-850);
+  --bg-surface-2: var(--color-neutral-800);
+  --bg-surface-3: var(--color-neutral-700);
+
+  --border:        var(--color-neutral-800);
+  --border-subtle: var(--color-neutral-850);
+  --border-strong: var(--color-neutral-600);
+
+  --text-primary:   var(--color-neutral-50);
+  --text-secondary: var(--color-neutral-300);
+  --text-muted:     var(--color-neutral-500);
+  --text-disabled:  var(--color-neutral-700);
+
+  --accent:        var(--color-purple-500);
+  --accent-hover:  var(--color-purple-400);
+  --accent-subtle: rgba(139,92,246,0.12);
+  --accent-subtle-hover: rgba(139,92,246,0.20);
+
+  --btc:        var(--color-bitcoin-500);
+  --btc-subtle: rgba(247,147,26,0.12);
+
+  --success:        var(--color-green-500);
+  --success-subtle: rgba(34,197,94,0.12);
+  --warning:        var(--color-amber-500);
+  --warning-subtle: rgba(245,158,11,0.12);
+  --danger:         var(--color-red-500);
+  --danger-subtle:  rgba(239,68,68,0.12);
+
+  --font-sans: 'Sora', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px;
+  --space-4: 16px; --space-5: 20px; --space-6: 24px;
+  --space-8: 32px; --space-10: 40px; --space-12: 48px;
+
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+
+  --sidebar-w: 240px;
+  --inspector-w: 320px;
+  --navbar-h: 56px;
+  --statusbar-h: 28px;
+}
+
+/* ===== RESET ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+  height: 100vh;
+}
+button { font-family: inherit; cursor: pointer; border: none; background: none; }
+input, select { font-family: inherit; }
+a { color: inherit; text-decoration: none; }
+svg { flex-shrink: 0; }
+
+/* ===== LAYOUT ===== */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* NAVBAR */
+#navbar {
+  height: var(--navbar-h);
+  background: var(--bg-surface-0);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 var(--space-4);
+  gap: var(--space-4);
+  flex-shrink: 0;
+  z-index: 100;
+}
+.nav-logo {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-weight: 700; font-size: 15px; letter-spacing: -0.01em;
+}
+.nav-logo .logo-icon {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--accent), var(--btc));
+  border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.nav-spacer { flex: 1; }
+.mode-toggle {
+  display: flex;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  gap: 2px;
+}
+.mode-btn {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+.mode-btn.active {
+  background: var(--accent);
+  color: white;
+}
+.mode-btn:hover:not(.active) { color: var(--text-secondary); }
+
+.nav-block {
+  display: flex; align-items: center; gap: var(--space-2);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px 10px;
+  font-size: 12px; font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+.nav-block .block-num { color: var(--btc); font-weight: 600; }
+
+.btn-reset {
+  padding: 5px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px; font-weight: 500;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  transition: all 0.15s;
+}
+.btn-reset:hover { color: var(--text-secondary); border-color: var(--border-strong); }
+
+/* MAIN BODY */
+#main { display: flex; flex: 1; overflow: hidden; }
+
+/* SIDEBAR */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-surface-1);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: var(--space-3) 0;
+}
+.sidebar-group { margin-bottom: var(--space-2); }
+.sidebar-group-label {
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: 2px;
+}
+.sidebar-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: 7px var(--space-4);
+  font-size: 13px; font-weight: 400;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all 0.1s;
+  user-select: none;
+}
+.sidebar-item:hover { background: var(--accent-subtle); color: var(--text-primary); }
+.sidebar-item.active {
+  background: var(--accent-subtle);
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: 500;
+}
+.sidebar-item .si-icon { width: 16px; height: 16px; opacity: 0.7; flex-shrink: 0; }
+.sidebar-item.active .si-icon { opacity: 1; }
+.sidebar-divider { height: 1px; background: var(--border-subtle); margin: var(--space-2) 0; }
+
+/* WORKSPACE */
+#workspace {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-base);
+  display: flex;
+  flex-direction: column;
+}
+
+/* INSPECTOR */
+#inspector {
+  width: var(--inspector-w);
+  background: var(--bg-surface-0);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  display: flex; flex-direction: column;
+}
+.inspector-header {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.inspector-title { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.inspector-body { flex: 1; overflow-y: auto; padding: var(--space-4); }
+
+/* STATUS BAR */
+#statusbar {
+  height: var(--statusbar-h);
+  background: var(--bg-surface-0);
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 var(--space-4);
+  gap: var(--space-6);
+  font-size: 11px; font-family: var(--font-mono);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.statusbar-item { display: flex; align-items: center; gap: 5px; }
+.statusbar-item .label { color: var(--text-muted); }
+.statusbar-item .value { color: var(--text-secondary); }
+.statusbar-item .value.btc-val { color: var(--btc); }
+.statusbar-sep { color: var(--border-strong); }
+
+/* ===== COMPONENTS ===== */
+
+/* Page */
+.page { padding: var(--space-6); max-width: 100%; }
+.page-header { margin-bottom: var(--space-6); }
+.page-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+.page-desc { font-size: 13px; color: var(--text-secondary); }
+
+/* Cards */
+.card {
+  background: var(--bg-surface-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.card-title {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  margin-bottom: var(--space-3);
+}
+
+/* Stat grid */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.stat-card {
+  background: var(--bg-surface-0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+}
+.stat-label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; letter-spacing: 0.04em; text-transform: uppercase; }
+.stat-value { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-family: var(--font-mono); }
+.stat-value.btc { color: var(--btc); font-size: 18px; }
+.stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+/* Table */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  text-align: left; padding: 8px 12px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface-1);
+}
+.data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr { cursor: pointer; transition: background 0.1s; }
+.data-table tr:hover td { background: var(--bg-surface-1); }
+.data-table tr.selected td { background: var(--accent-subtle); }
+.data-table tr.selected:hover td { background: var(--accent-subtle-hover); }
+
+/* Mono text */
+.mono { font-family: var(--font-mono); }
+.hash { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+.hash-short { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Badges */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px; border-radius: 20px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.badge-purple { background: var(--accent-subtle); color: var(--accent); }
+.badge-green  { background: var(--success-subtle); color: var(--success); }
+.badge-red    { background: var(--danger-subtle); color: var(--danger); }
+.badge-amber  { background: var(--warning-subtle); color: var(--warning); }
+.badge-gray   { background: var(--bg-surface-2); color: var(--text-muted); }
+.badge-btc    { background: var(--btc-subtle); color: var(--btc); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: var(--radius-md);
+  font-size: 13px; font-weight: 500;
+  transition: all 0.15s; cursor: pointer;
+}
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary {
+  background: var(--bg-surface-2); color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--bg-surface-3); color: var(--text-primary); }
+.btn-danger { background: var(--danger-subtle); color: var(--danger); border: 1px solid rgba(239,68,68,0.2); }
+.btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+/* Input */
+.input-group { margin-bottom: var(--space-4); }
+.input-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; display: block; }
+.input-field {
+  width: 100%; background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: 8px 12px; font-size: 13px;
+  transition: border-color 0.15s;
+  outline: none;
+}
+.input-field:focus { border-color: var(--accent); }
+.input-field::placeholder { color: var(--text-muted); }
+select.input-field { cursor: pointer; }
+
+/* Explanation card (Learn mode) */
+.explain-card {
+  background: var(--accent-subtle);
+  border: 1px solid rgba(139,92,246,0.2);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.explain-card .explain-icon { font-size: 20px; margin-bottom: var(--space-2); }
+.explain-card .explain-title { font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+.explain-card .explain-body { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+
+/* UTXO visual chip */
+.utxo-chip {
+  display: inline-block;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(139,92,246,0.25), rgba(247,147,26,0.15));
+  border: 1px solid rgba(139,92,246,0.3);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+}
+.utxo-chip:hover { background: linear-gradient(90deg, rgba(139,92,246,0.4), rgba(247,147,26,0.25)); }
+.utxo-chip.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-subtle); }
+.utxo-chip.dust { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); }
+.utxo-chip.unconfirmed { border-style: dashed; opacity: 0.7; }
+
+/* Fee slider */
+.fee-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; background: var(--bg-surface-3); outline: none; cursor: pointer; }
+.fee-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); cursor: pointer; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 48px; left: 50%;
+  transform: translateX(-50%) translateY(0);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 10px 18px;
+  font-size: 13px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  z-index: 9999;
+  display: none;
+  animation: toast-in 0.2s ease;
+}
+@keyframes toast-in { from { opacity:0; transform: translateX(-50%) translateY(8px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
+.toast.success { border-color: rgba(34,197,94,0.3); color: var(--success); }
+.toast.warning { border-color: rgba(245,158,11,0.3); color: var(--warning); }
+.toast.danger  { border-color: rgba(239,68,68,0.3); color: var(--danger); }
+
+/* Detail row (inspector) */
+.detail-row { display: flex; flex-direction: column; margin-bottom: var(--space-4); border-bottom: 1px solid var(--border-subtle); padding-bottom: var(--space-4); }
+.detail-row:last-child { border-bottom: none; margin-bottom: 0; }
+.detail-key { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 3px; }
+.detail-val { font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); word-break: break-all; }
+.detail-val.highlight { color: var(--btc); }
+.detail-val.accent { color: var(--accent); }
+
+/* Progress bar */
+.progress-bar-wrap { height: 4px; background: var(--bg-surface-3); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+
+/* Inline row layout */
+.row { display: flex; align-items: center; gap: var(--space-3); }
+.row.between { justify-content: space-between; }
+.col { display: flex; flex-direction: column; gap: var(--space-3); }
+.gap-2 { gap: var(--space-2); }
+.gap-4 { gap: var(--space-4); }
+
+/* Tag group */
+.tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Warning banner */
+.banner {
+  display: flex; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: 12px; line-height: 1.5;
+  margin-bottom: var(--space-3);
+}
+.banner-warning { background: var(--warning-subtle); border: 1px solid rgba(245,158,11,0.2); color: var(--warning); }
+.banner-danger  { background: var(--danger-subtle);  border: 1px solid rgba(239,68,68,0.2);  color: var(--danger); }
+.banner-success { background: var(--success-subtle); border: 1px solid rgba(34,197,94,0.2);  color: var(--success); }
+.banner-info    { background: var(--accent-subtle);  border: 1px solid rgba(139,92,246,0.2); color: var(--accent); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-surface-3); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+/* Animations */
+.fade-in { animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+/* Confirmation dot */
+.conf-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+/* Hidden */
+.hidden { display: none !important; }
+
+/* Strategy comparison */
+.strategy-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-3); margin-top: var(--space-4); }
+.strategy-card {
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  cursor: pointer; transition: all 0.15s;
+}
+.strategy-card:hover { border-color: var(--accent); background: var(--accent-subtle); }
+.strategy-card.active { border-color: var(--accent); background: var(--accent-subtle); }
+.strategy-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.strategy-desc { font-size: 11px; color: var(--text-muted); margin-bottom: var(--space-3); }
+
+/* TX Builder tabs */
+.tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: var(--space-5); }
+.tab {
+  padding: 8px 16px; font-size: 13px; font-weight: 500;
+  color: var(--text-muted); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.15s;
+}
+.tab:hover { color: var(--text-secondary); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Copy btn */
+.copy-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-muted); padding: 2px 4px;
+  border-radius: 3px; font-size: 11px;
+  transition: color 0.15s;
+}
+.copy-btn:hover { color: var(--accent); }
+
+/* Section divider */
+.section-divider { height: 1px; background: var(--border); margin: var(--space-6) 0; }
+
+/* Number input */
+.num-input-row { display: flex; align-items: center; }
+.num-input-row .input-field { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.num-unit {
+  background: var(--bg-surface-2); border: 1px solid var(--border); border-left: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  padding: 8px 10px; font-size: 12px; color: var(--text-muted); white-space: nowrap;
+}
+
+/* Animation canvas area */
+.anim-area {
+  height: 120px; background: var(--bg-surface-1);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  position: relative; overflow: hidden; margin-bottom: var(--space-4);
+  display: flex; align-items: center; justify-content: center;
+}
+.anim-node {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.anim-box {
+  border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-family: var(--font-mono); font-weight: 600;
+  transition: all 0.5s;
+}
+.anim-label { font-size: 9px; color: var(--text-muted); text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- NAVBAR -->
+  <nav id="navbar">
+    <div class="nav-logo">
+      <div class="logo-icon">₿</div>
+      <span>Bitcoin UTXO Lab</span>
+    </div>
+    <div class="nav-spacer"></div>
+    <div class="mode-toggle">
+      <button class="mode-btn active" data-mode="learn">Learn</button>
+      <button class="mode-btn" data-mode="engineer">Engineer</button>
+    </div>
+    <div class="nav-block">
+      Block <span class="block-num" id="block-num">820,441</span>
+    </div>
+    <button class="btn-reset" id="btn-reset">↺ Reset</button>
+  </nav>
+
+  <div id="main">
+    <!-- SIDEBAR -->
+    <nav id="sidebar">
+      <div class="sidebar-group">
+        <div class="sidebar-group-label">Overview</div>
+        <div class="sidebar-item active" data-page="dashboard">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2h5v5H2V2zm7 0h5v5H9V2zm-7 7h5v5H2V9zm7 0h5v5H9V9z"/></svg>
+          Dashboard
+        </div>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-group-label">UTXO Management</div>
+        <div class="sidebar-item" data-page="inventory">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2h12v3H2V2zm0 4h12v3H2V6zm0 4h12v3H2v-3z"/></svg>
+          UTXO Inventory
+        </div>
+        <div class="sidebar-item" data-page="coin-selection">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 2a5 5 0 110 10A5 5 0 018 3zm0 2a3 3 0 100 6A3 3 0 008 5z"/></svg>
+          Coin Selection
+        </div>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-group-label">Transactions</div>
+        <div class="sidebar-item" data-page="tx-builder">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M1 3h14v2H1V3zm2 4h10v2H3V7zm2 4h6v2H5v-2z"/></svg>
+          Build Transaction
+        </div>
+        <div class="sidebar-item" data-page="tx-history">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M8 2a6 6 0 100 12A6 6 0 008 2zm0 2v4l3 2-1 1.5L7 9.5V4h1z"/></svg>
+          TX History
+        </div>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-group-label">Analysis</div>
+        <div class="sidebar-item" data-page="privacy">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M8 1L2 4v4c0 3.3 2.6 6.4 6 7 3.4-.6 6-3.7 6-7V4L8 1z"/></svg>
+          Privacy Analyzer
+        </div>
+        <div class="sidebar-item" data-page="fee-estimator">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M2 12h12l-6-9-6 9zm6-2a1 1 0 110 2 1 1 0 010-2zm0-4l.5 3h-1l.5-3z"/></svg>
+          Fee Estimator
+        </div>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-group-label">Learn</div>
+        <div class="sidebar-item" data-page="learn-utxo">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M8 2l6 3v4a6 6 0 01-12 0V5L8 2zm0 2.2L4 6.1V9a4 4 0 008 0V6.1L8 4.2z"/></svg>
+          UTXO Model
+        </div>
+        <div class="sidebar-item" data-page="learn-script">
+          <svg class="si-icon" fill="currentColor" viewBox="0 0 16 16"><path d="M4 3h8v2H4V3zm0 3h8v2H4V6zm0 3h5v2H4V9z"/></svg>
+          Script Types
+        </div>
+      </div>
+    </nav>
+
+    <!-- WORKSPACE -->
+    <main id="workspace"></main>
+
+    <!-- INSPECTOR -->
+    <aside id="inspector">
+      <div class="inspector-header">
+        <div class="inspector-title">Inspector</div>
+        <span style="font-size:10px;color:var(--text-muted)" id="inspector-hint">Select a UTXO</span>
+      </div>
+      <div class="inspector-body" id="inspector-body">
+        <div style="text-align:center;padding:40px 0;color:var(--text-muted)">
+          <div style="font-size:28px;margin-bottom:12px">🔍</div>
+          <div style="font-size:12px">Click any UTXO to inspect</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div id="statusbar">
+    <span class="statusbar-item"><span class="label">Balance:</span><span class="value btc-val mono" id="sb-balance">—</span></span>
+    <span class="statusbar-sep">·</span>
+    <span class="statusbar-item"><span class="label">UTXOs:</span><span class="value mono" id="sb-utxos">—</span></span>
+    <span class="statusbar-sep">·</span>
+    <span class="statusbar-item"><span class="label">Confirmed:</span><span class="value mono" id="sb-confirmed">—</span></span>
+    <span class="statusbar-sep">·</span>
+    <span class="statusbar-item"><span class="label">Mode:</span><span class="value mono" id="sb-mode">Learn</span></span>
+    <div style="flex:1"></div>
+    <span class="statusbar-item"><span class="label">Fee rate:</span><span class="value mono" id="sb-feerate">10 sat/vB</span></span>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ===== CONSTANTS =====
+const DUST_THRESHOLDS = { P2PKH:546, P2SH:540, P2WPKH:294, P2WSH:330, P2TR:294 };
+const INPUT_SIZES = {
+  P2PKH:  { nonWitness:148, witness:0 },
+  P2SH:   { nonWitness:297, witness:0 },
+  P2WPKH: { nonWitness:41,  witness:107 },
+  P2WSH:  { nonWitness:41,  witness:253 },
+  P2TR:   { nonWitness:41,  witness:65 },
+};
+const OUTPUT_SIZES = { P2PKH:34, P2SH:32, P2WPKH:31, P2WSH:43, P2TR:43 };
+
+// ===== INITIAL DATA =====
+const DEFAULT_UTXOS = [
+  { txid:"a3f4b2c1d5e6f7890a1b2c3d4e5f67890123456789abcdef0123456789abcdef", vout:0,  valueSats:25000000, address:"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", scriptType:"P2WPKH", confirmations:142, blockHeight:820299, timestamp:1699123200, spent:false, spentInTxid:null },
+  { txid:"f1e2d3c4b5a6978801234567890abcdef01234567890abcdef01234567890abc",  vout:1,  valueSats:10000000, address:"1A1zP1eP5QGefi2DMPTfTL5SLmv7Divfna",           scriptType:"P2PKH",  confirmations:280, blockHeight:820161, timestamp:1698864000, spent:false, spentInTxid:null },
+  { txid:"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e",  vout:0,  valueSats:5000000,  address:"bc1qnmkdh3hnv4qz6glwkfnzpf3xk64l9dh6vxrkhj",   scriptType:"P2WPKH", confirmations:68,  blockHeight:820373, timestamp:1699209600, spent:false, spentInTxid:null },
+  { txid:"2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b",  vout:0,  valueSats:547100,   address:"bc1q0zqulk4sy5h3ze07tml6wl3rmy8e3p84s3yt77",   scriptType:"P2WPKH", confirmations:14,  blockHeight:820427, timestamp:1699252800, spent:false, spentInTxid:null },
+  { txid:"c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9d0c1",  vout:2,  valueSats:50000000, address:"bc1qrp33g0q5c5txsp9arysrx4k6zdkst84nlpvqks",   scriptType:"P2WPKH", confirmations:1843,blockHeight:818598, timestamp:1697884800, spent:false, spentInTxid:null },
+  { txid:"d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2",  vout:0,  valueSats:1000000,  address:"3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy",           scriptType:"P2SH",   confirmations:6,   blockHeight:820435, timestamp:1699296000, spent:false, spentInTxid:null },
+  { txid:"e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3",  vout:0,  valueSats:320,      address:"bc1qh6ef9d5hq8rxkl5eehnx2qxsyxvka7fkzf58a5",   scriptType:"P2WPKH", confirmations:30,  blockHeight:820411, timestamp:1699166400, spent:false, spentInTxid:null },
+  { txid:"f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4",  vout:0,  valueSats:250,      address:"bc1qvk9q9ygs2jk0kjf5r2y7aqm0jtpg9r8y6k5w3z",   scriptType:"P2WPKH", confirmations:8,   blockHeight:820433, timestamp:1699288320, spent:false, spentInTxid:null },
+  { txid:"a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5",  vout:0,  valueSats:2500000,  address:"bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge6zcurthh0qhtnrqsw7c4n", scriptType:"P2TR", confirmations:22, blockHeight:820419, timestamp:1699209800, spent:false, spentInTxid:null },
+  { txid:"b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0f9e8d7c6",  vout:0,  valueSats:8000000,  address:"bc1q9h9t34g5h8y4e5kkl5hf66gvxnfkjgz9r4kfkv",   scriptType:"P2WPKH", confirmations:0,   blockHeight:0,      timestamp:1699339200, spent:false, spentInTxid:null },
+  { txid:"c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7",  vout:0,  valueSats:3700000,  address:"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",   scriptType:"P2WPKH", confirmations:55,  blockHeight:820386, timestamp:1699166200, spent:false, spentInTxid:null },
+  { txid:"d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8",  vout:0,  valueSats:500000,   address:"bc1qtp9skz3s8avs732nr6qfmtygh5yzrqsj2cqcj3",   scriptType:"P2WPKH", confirmations:100, blockHeight:820341, timestamp:1699080000, spent:false, spentInTxid:null },
+];
+
+const RECIPIENT_ADDRESSES = [
+  { label:"Alice (P2WPKH)", address:"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" },
+  { label:"Bob (P2PKH)",    address:"1BpEi6DfDAUFd153wiGrvkiKW1BCXLXuIP" },
+  { label:"Carol (P2TR)",   address:"bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge6zcurthh0qhtnrqsw7c4n" },
+  { label:"Dave (P2SH)",    address:"3FkenCiXpSLqD8L79intRNXUgjfxbYLoBa" },
+  { label:"Exchange Hot Wallet", address:"bc1qnmkdh3hnv4qz6glwkfnzpf3xk64l9dh6vxrkhj" },
+];
+
+// ===== STATE =====
+const State = {
+  mode: 'learn',           // 'learn' | 'engineer'
+  currentPage: 'dashboard',
+  utxos: [],               // array of UTXO objects (with id: txid:vout)
+  txHistory: [],
+  selectedUtxoId: null,
+  selectedUtxoIds: new Set(), // for tx builder multi-select
+  feeRate: 10,             // sat/vbyte
+  blockHeight: 820441,
+  txDraft: { recipientAddr:'', recipientType:'P2WPKH', amountSats:0, changeAddr:'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', strategy:'largest', note:'' },
+  coinSelectionStrategy: 'largest',
+};
+
+// ===== HELPERS =====
+function utxoId(u) { return `${u.txid}:${u.vout}`; }
+function satsToDisplay(sats) { return (sats / 1e8).toFixed(8); }
+function satsToDisplayShort(sats) {
+  if (sats >= 1e8) return (sats/1e8).toFixed(2) + ' BTC';
+  if (sats >= 1e6) return (sats/1e6).toFixed(4) + 'M sat';
+  if (sats >= 1000) return (sats/1000).toFixed(1) + 'k sat';
+  return sats + ' sat';
+}
+function isDust(u, feeRate = 1) {
+  const threshold = DUST_THRESHOLDS[u.scriptType] || 294;
+  if (u.valueSats < threshold) return true;
+  // economic dust: cost to spend > value
+  const inp = INPUT_SIZES[u.scriptType] || INPUT_SIZES.P2WPKH;
+  const spendCost = (inp.nonWitness + inp.witness / 4) * feeRate;
+  return spendCost > u.valueSats;
+}
+function isAddressReused(addr) {
+  return State.utxos.filter(u => u.address === addr && !u.spent).length > 1;
+}
+function shortHash(h, len=12) { if (!h) return 'null'; return h.slice(0,len) + '…' + h.slice(-6); }
+function addrType(addr) {
+  if (addr.startsWith('bc1p')) return 'P2TR';
+  if (addr.startsWith('bc1q') || addr.startsWith('bc1')) return 'P2WPKH';
+  if (addr.startsWith('3')) return 'P2SH';
+  return 'P2PKH';
+}
+function calcTxSize(inputs, nOutputs, changeType='P2WPKH') {
+  let nonWitnessBytes = 10; // version(4) + locktime(4) + marker(1) + flag(1)... approx
+  let witnessBytes = 0;
+  let hasSegwit = false;
+  inputs.forEach(u => {
+    const s = INPUT_SIZES[u.scriptType] || INPUT_SIZES.P2WPKH;
+    nonWitnessBytes += s.nonWitness;
+    witnessBytes += s.witness;
+    if (s.witness > 0) hasSegwit = true;
+  });
+  // outputs: recipient(s) + change
+  nonWitnessBytes += (OUTPUT_SIZES['P2WPKH'] || 31) * nOutputs;
+  nonWitnessBytes += OUTPUT_SIZES[changeType] || 31;
+  if (!hasSegwit) { const vbytes = nonWitnessBytes; return { vbytes, weight: vbytes * 4, nonWitnessBytes, witnessBytes }; }
+  const weight = nonWitnessBytes * 4 + witnessBytes;
+  const vbytes = Math.ceil(weight / 4);
+  return { vbytes, weight, nonWitnessBytes, witnessBytes };
+}
+function pseudoTxid() {
+  const hex = '0123456789abcdef';
+  let id = '';
+  for (let i=0; i<64; i++) id += hex[Math.floor(Math.random()*16)];
+  return id;
+}
+function totalBalance() { return State.utxos.filter(u=>!u.spent).reduce((s,u)=>s+u.valueSats,0); }
+function confirmedBalance() { return State.utxos.filter(u=>!u.spent&&u.confirmations>0).reduce((s,u)=>s+u.valueSats,0); }
+
+// ===== COIN SELECTION =====
+function coinSelect(strategy, targetSats, feeRate=10) {
+  const available = State.utxos.filter(u=>!u.spent&&u.confirmations>0);
+  if (strategy === 'largest') {
+    const sorted = [...available].sort((a,b)=>b.valueSats-a.valueSats);
+    return selectUntilEnough(sorted, targetSats, feeRate);
+  }
+  if (strategy === 'smallest') {
+    const sorted = [...available].sort((a,b)=>a.valueSats-b.valueSats);
+    return selectUntilEnough(sorted, targetSats, feeRate);
+  }
+  if (strategy === 'fifo') {
+    const sorted = [...available].sort((a,b)=>a.blockHeight-b.blockHeight);
+    return selectUntilEnough(sorted, targetSats, feeRate);
+  }
+  if (strategy === 'random') {
+    const shuffled = [...available].sort(()=>Math.random()-0.5);
+    return selectUntilEnough(shuffled, targetSats, feeRate);
+  }
+  if (strategy === 'consolidate') {
+    // All UTXOs
+    return { selected: available, feeSats: Math.ceil(calcTxSize(available,1).vbytes * feeRate) };
+  }
+  if (strategy === 'bnb') {
+    return branchAndBound(available, targetSats, feeRate);
+  }
+  return selectUntilEnough([...available].sort((a,b)=>b.valueSats-a.valueSats), targetSats, feeRate);
+}
+
+function selectUntilEnough(sorted, targetSats, feeRate) {
+  let selected = [];
+  let accum = 0;
+  for (const u of sorted) {
+    selected.push(u);
+    accum += u.valueSats;
+    const { vbytes } = calcTxSize(selected, 1);
+    const fee = Math.ceil(vbytes * feeRate);
+    if (accum >= targetSats + fee) return { selected, feeSats: fee };
+  }
+  return { selected, feeSats: Math.ceil(calcTxSize(selected,1).vbytes * feeRate) };
+}
+
+function branchAndBound(available, targetSats, feeRate) {
+  // simplified BnB — try to find exact match within 5% tolerance
+  const sorted = [...available].sort((a,b)=>b.valueSats-a.valueSats);
+  const target = targetSats + Math.ceil(calcTxSize([],1).vbytes * feeRate);
+  // try all subsets up to 10 UTXOs
+  const n = Math.min(sorted.length, 10);
+  for (let mask=1; mask<(1<<n); mask++) {
+    const sel = [];
+    let sum = 0;
+    for (let i=0; i<n; i++) if (mask & (1<<i)) { sel.push(sorted[i]); sum += sorted[i].valueSats; }
+    const fee = Math.ceil(calcTxSize(sel,1).vbytes * feeRate);
+    const effective = sum - fee;
+    if (effective >= targetSats && effective <= targetSats * 1.01) {
+      return { selected: sel, feeSats: fee, exact: true };
+    }
+  }
+  // fall back to largest first
+  return selectUntilEnough(sorted, targetSats, feeRate);
+}
+
+// ===== PRIVACY SCORE =====
+function calcPrivacyScore() {
+  const utxos = State.utxos.filter(u=>!u.spent);
+  let score = 100;
+  const reasons = [];
+  // address reuse
+  const addrs = utxos.map(u=>u.address);
+  const unique = new Set(addrs);
+  if (addrs.length !== unique.size) {
+    const reused = addrs.length - unique.size;
+    score -= reused * 10;
+    reasons.push({ issue:`${reused} address${reused>1?'es':''} reused`, impact:-reused*10, badge:'danger' });
+  }
+  // mixed script types
+  const types = new Set(utxos.map(u=>u.scriptType));
+  if (types.size > 1) {
+    score -= (types.size-1) * 5;
+    reasons.push({ issue:'Multiple script types', impact:-(types.size-1)*5, badge:'warning' });
+  }
+  // consolidation exposure
+  if (utxos.length > 8) {
+    score -= 5;
+    reasons.push({ issue:'Large UTXO set (consolidation reveals links)', impact:-5, badge:'amber' });
+  }
+  score = Math.max(0, Math.min(100, score));
+  return { score, reasons };
+}
+
+// ===== RENDER ENGINE =====
+function render(page) {
+  const ws = document.getElementById('workspace');
+  ws.innerHTML = '';
+  ws.className = 'fade-in';
+  const renderers = {
+    dashboard, inventory, 'coin-selection': coinSelection,
+    'tx-builder': txBuilder, 'tx-history': txHistory,
+    privacy, 'fee-estimator': feeEstimator,
+    'learn-utxo': learnUtxo, 'learn-script': learnScript,
+  };
+  if (renderers[page]) {
+    ws.appendChild(renderers[page]());
+  }
+  updateStatusBar();
+  updateInspector();
+}
+
+function el(tag, cls, attrs={}) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  Object.entries(attrs).forEach(([k,v]) => { if (k==='html') e.innerHTML=v; else e[k]=v; });
+  return e;
+}
+function append(parent, ...children) { children.forEach(c => { if (c) parent.appendChild(c); }); return parent; }
+
+function learnBanner(title, body, icon='💡') {
+  if (State.mode !== 'learn') return null;
+  const d = el('div','explain-card');
+  d.innerHTML = `<div class="explain-icon">${icon}</div><div class="explain-title">${title}</div><div class="explain-body">${body}</div>`;
+  return d;
+}
+function engineerBanner(body) {
+  if (State.mode !== 'engineer') return null;
+  const d = el('div','explain-card');
+  d.style.background = 'var(--bg-surface-1)';
+  d.style.borderColor = 'var(--border-strong)';
+  d.innerHTML = `<div class="explain-icon" style="font-size:14px;font-family:var(--font-mono);color:var(--text-muted)">// TECHNICAL</div><div class="explain-body mono" style="font-size:11px;color:var(--text-muted);line-height:1.7">${body}</div>`;
+  return d;
+}
+
+// ===== PAGE: DASHBOARD =====
+function dashboard() {
+  const page = el('div','page fade-in');
+  const total = totalBalance();
+  const conf = confirmedBalance();
+  const unconf = total - conf;
+  const utxos = State.utxos.filter(u=>!u.spent);
+  const dustCount = utxos.filter(u=>isDust(u,State.feeRate)).length;
+  const reusedSet = new Set();
+  utxos.forEach(u => { if(isAddressReused(u.address)) reusedSet.add(u.address); });
+
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Dashboard</div><div class="page-desc">Your simulated Bitcoin wallet overview</div>`}),
+    learnBanner('Welcome to Bitcoin UTXO Lab',
+      'This is your simulated Bitcoin wallet. Every coin you own is a UTXO — an <strong>Unspent Transaction Output</strong>. Unlike a bank balance, Bitcoin doesn\'t store "your balance" — it stores individual UTXOs that you control. When you spend Bitcoin, you consume UTXOs and create new ones.'),
+    engineerBanner(`wallet.utxos.filter(u=>!u.spent)  // ${utxos.length} entries\ntotalBalanceSats = ${total}\nconfirmedSats    = ${conf}\nunconfirmedSats  = ${unconf}`)
+  );
+
+  // Stat grid
+  const grid = el('div','stat-grid');
+  grid.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Total Balance</div>
+      <div class="stat-value btc mono">${satsToDisplay(total)} <span style="font-size:12px;color:var(--text-muted)">BTC</span></div>
+      <div class="stat-sub mono">${total.toLocaleString()} sats</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Confirmed</div>
+      <div class="stat-value mono" style="color:var(--success)">${satsToDisplay(conf)}</div>
+      <div class="stat-sub">${utxos.filter(u=>u.confirmations>0).length} UTXOs</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Unconfirmed</div>
+      <div class="stat-value mono" style="color:var(--warning)">${satsToDisplay(unconf)}</div>
+      <div class="stat-sub">${utxos.filter(u=>u.confirmations===0).length} pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">UTXO Count</div>
+      <div class="stat-value mono">${utxos.length}</div>
+      <div class="stat-sub">${dustCount} dust · ${reusedSet.size} reused addr</div>
+    </div>
+  `;
+  page.appendChild(grid);
+
+  // UTXO visual representation
+  const vizCard = el('div','card');
+  vizCard.innerHTML = '<div class="card-title">UTXO Visualization — click a chip to inspect</div>';
+  const vizArea = el('div','');
+  vizArea.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;';
+  utxos.sort((a,b)=>b.valueSats-a.valueSats).forEach(u => {
+    const uid = utxoId(u);
+    const w = Math.max(24, Math.min(160, Math.round(u.valueSats / totalBalance() * 700)));
+    const chip = el('div','utxo-chip');
+    chip.style.width = w + 'px';
+    if (isDust(u, State.feeRate)) chip.classList.add('dust');
+    if (u.confirmations === 0) chip.classList.add('unconfirmed');
+    chip.title = `${satsToDisplay(u.valueSats)} BTC · ${u.scriptType} · ${u.confirmations} conf`;
+    chip.addEventListener('click', () => { selectUtxo(uid); showInspector(u); });
+    vizArea.appendChild(chip);
+  });
+  vizCard.appendChild(vizArea);
+  vizCard.innerHTML += `<div style="display:flex;gap:16px;margin-top:12px;font-size:11px;color:var(--text-muted)">
+    <span>▮ <span style="background:linear-gradient(90deg,rgba(139,92,246,0.25),rgba(247,147,26,0.15));padding:1px 6px;border-radius:3px">Normal</span></span>
+    <span>▮ <span style="background:rgba(239,68,68,0.15);padding:1px 6px;border-radius:3px;color:var(--danger)">Dust</span></span>
+    <span>▮ <span style="border:1px dashed rgba(139,92,246,0.5);padding:1px 6px;border-radius:3px;opacity:0.7">Unconfirmed</span></span>
+    <span style="margin-left:auto">Chip width ∝ value</span>
+  </div>`;
+  page.appendChild(vizCard);
+
+  // Warnings
+  if (dustCount > 0) {
+    const b = el('div','banner banner-warning');
+    b.innerHTML = `⚠️ <div><strong>${dustCount} dust UTXO${dustCount>1?'s':''}</strong> — These UTXOs cost more in fees to spend than they're worth at current fee rate (${State.feeRate} sat/vB).</div>`;
+    page.appendChild(b);
+  }
+  if (reusedSet.size > 0) {
+    const b = el('div','banner banner-danger');
+    b.innerHTML = `🔓 <div><strong>${reusedSet.size} address${reusedSet.size>1?'es':''} reused</strong> — Address reuse links your transactions and reduces privacy.</div>`;
+    page.appendChild(b);
+  }
+
+  // Script types breakdown
+  const typeCard = el('div','card');
+  typeCard.innerHTML = '<div class="card-title">Script Type Distribution</div>';
+  const types = {};
+  utxos.forEach(u => { types[u.scriptType] = (types[u.scriptType]||0) + 1; });
+  Object.entries(types).forEach(([t,n]) => {
+    const row = el('div','');
+    row.style.cssText = 'display:flex;align-items:center;gap:12px;margin-bottom:10px;';
+    row.innerHTML = `<span class="badge badge-purple" style="min-width:70px;justify-content:center">${t}</span>
+      <div style="flex:1"><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${n/utxos.length*100}%;background:var(--accent)"></div></div></div>
+      <span style="font-size:12px;color:var(--text-muted);min-width:30px;text-align:right">${n}</span>`;
+    typeCard.appendChild(row);
+  });
+  page.appendChild(typeCard);
+
+  return page;
+}
+
+// ===== PAGE: UTXO INVENTORY =====
+function inventory() {
+  const page = el('div','page fade-in');
+  const utxos = State.utxos.filter(u=>!u.spent);
+
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">UTXO Inventory</div><div class="page-desc">All ${utxos.length} unspent transaction outputs in this wallet</div>`}),
+    learnBanner('What is a UTXO?',
+      'Each row is a UTXO — an output from a past transaction that hasn\'t been spent yet. Your wallet\'s spendable balance is the sum of all UTXOs. When you send bitcoin, you pick UTXOs as inputs and create new ones as outputs.'),
+    engineerBanner(`Object.values(wallet.utxoSet)  // ${utxos.length} entries<br>Sorted by: valueSats DESC`)
+  );
+
+  const tableCard = el('div','card');
+  tableCard.style.padding = '0';
+  tableCard.style.overflow = 'hidden';
+
+  const table = el('table','data-table');
+  table.innerHTML = `<thead><tr>
+    <th></th>
+    <th>Amount</th>
+    <th>Script Type</th>
+    <th>Confirmations</th>
+    <th>Address</th>
+    <th>TXID</th>
+    <th>Flags</th>
+  </tr></thead>`;
+  const tbody = el('tbody','');
+
+  utxos.sort((a,b)=>b.valueSats-a.valueSats).forEach(u => {
+    const uid = utxoId(u);
+    const dust = isDust(u, State.feeRate);
+    const unconf = u.confirmations === 0;
+    const reused = isAddressReused(u.address);
+    const tr = el('tr','');
+    if (State.selectedUtxoId === uid) tr.classList.add('selected');
+
+    // conf indicator
+    let confColor = '#22c55e';
+    if (u.confirmations === 0) confColor = '#f59e0b';
+    else if (u.confirmations < 6) confColor = '#3b82f6';
+
+    const flags = [];
+    if (dust) flags.push('<span class="badge badge-red">Dust</span>');
+    if (unconf) flags.push('<span class="badge badge-amber">Unconf</span>');
+    if (reused) flags.push('<span class="badge badge-amber">Reused</span>');
+
+    tr.innerHTML = `
+      <td><div class="conf-dot" style="background:${confColor}"></div></td>
+      <td><span class="mono" style="color:var(--btc);font-weight:600">${satsToDisplay(u.valueSats)}</span><br><span style="font-size:10px;color:var(--text-muted)">${u.valueSats.toLocaleString()} sat</span></td>
+      <td><span class="badge badge-purple">${u.scriptType}</span></td>
+      <td><span class="mono" style="font-size:12px">${u.confirmations === 0 ? '<span style="color:var(--warning)">Unconfirmed</span>' : u.confirmations.toLocaleString()}</span></td>
+      <td><span class="hash hash-short" title="${u.address}">${u.address}</span></td>
+      <td><span class="hash hash-short" title="${u.txid}:${u.vout}">${shortHash(u.txid)}:${u.vout}</span></td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap">${flags.join('')||'<span style="color:var(--text-muted);font-size:11px">—</span>'}</div></td>
+    `;
+    tr.addEventListener('click', () => { selectUtxo(uid); showInspector(u); renderRow(tr, uid); });
+    tbody.appendChild(tr);
+  });
+
+  function renderRow(clickedTr, uid) {
+    tbody.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
+    if (State.selectedUtxoId === uid) clickedTr.classList.add('selected');
+  }
+
+  table.appendChild(tbody);
+  tableCard.appendChild(table);
+  page.appendChild(tableCard);
+
+  // Summary footer
+  const totalSats = utxos.reduce((s,u)=>s+u.valueSats,0);
+  const footer = el('div','');
+  footer.style.cssText = 'display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--text-muted);';
+  footer.innerHTML = `<span>Total: <strong style="color:var(--btc)">${satsToDisplay(totalSats)} BTC</strong></span>
+    <span>·</span><span>Dust: <strong>${utxos.filter(u=>isDust(u,State.feeRate)).length}</strong></span>
+    <span>·</span><span>Unconfirmed: <strong>${utxos.filter(u=>u.confirmations===0).length}</strong></span>`;
+  page.appendChild(footer);
+
+  return page;
+}
+
+// ===== PAGE: COIN SELECTION =====
+function coinSelection() {
+  const page = el('div','page fade-in');
+  const utxos = State.utxos.filter(u=>!u.spent&&u.confirmations>0);
+
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Coin Selection</div><div class="page-desc">Compare how different strategies choose UTXOs</div>`}),
+    learnBanner('Why Coin Selection Matters',
+      'When you send bitcoin, your wallet must pick which UTXOs to use as inputs. Different strategies have different trade-offs: some minimize fees, some enhance privacy, some consolidate your UTXO set. The same payment can result in very different transactions.')
+  );
+
+  const strategies = [
+    { id:'largest',     name:'Largest First', desc:'Uses biggest UTXOs first. Minimizes number of inputs.' },
+    { id:'smallest',    name:'Smallest First', desc:'Uses smallest UTXOs first. Reduces UTXO count over time.' },
+    { id:'fifo',        name:'Oldest First',   desc:'Uses UTXOs by age (FIFO). Privacy-neutral, deterministic.' },
+    { id:'bnb',         name:'Branch & Bound', desc:'Finds exact match, eliminating change output.' },
+    { id:'random',      name:'Random',         desc:'Randomly selects. Non-deterministic, some privacy benefit.' },
+    { id:'consolidate', name:'Consolidate All',desc:'Combines all UTXOs. Best when fees are low.' },
+  ];
+
+  // Amount input
+  const amtCard = el('div','card');
+  amtCard.innerHTML = `<div class="card-title">Simulate a Payment</div>
+    <div class="row" style="gap:12px;align-items:flex-end">
+      <div class="input-group" style="flex:1;margin:0">
+        <label class="input-label">Target Amount (sats)</label>
+        <div class="num-input-row">
+          <input class="input-field" id="cs-amount" type="number" value="15000000" min="1" style="border-radius:var(--radius-md) 0 0 var(--radius-md)">
+          <span class="num-unit">sat</span>
+        </div>
+      </div>
+      <div class="input-group" style="flex:1;margin:0">
+        <label class="input-label">Fee Rate</label>
+        <div class="num-input-row">
+          <input class="input-field" id="cs-feerate" type="number" value="${State.feeRate}" min="1" style="border-radius:var(--radius-md) 0 0 var(--radius-md)">
+          <span class="num-unit">sat/vB</span>
+        </div>
+      </div>
+    </div>`;
+  page.appendChild(amtCard);
+
+  const gridWrap = el('div','');
+  const stGrid = el('div','strategy-grid');
+  stGrid.id = 'strategy-grid';
+  gridWrap.appendChild(stGrid);
+  page.appendChild(gridWrap);
+
+  function renderStrategies() {
+    const amount = parseInt(document.getElementById('cs-amount')?.value) || 15000000;
+    const fr = parseInt(document.getElementById('cs-feerate')?.value) || State.feeRate;
+    stGrid.innerHTML = '';
+    strategies.forEach(s => {
+      const result = coinSelect(s.id, amount, fr);
+      const { selected, feeSats, exact } = result;
+      const total = selected.reduce((a,u)=>a+u.valueSats,0);
+      const change = total - amount - feeSats;
+      const sz = selected.length > 0 ? calcTxSize(selected, 1).vbytes : 0;
+
+      const card = el('div', `strategy-card${State.coinSelectionStrategy===s.id?' active':''}`);
+      card.dataset.sid = s.id;
+
+      let changeHtml = change >= 0 ?
+        `<span style="color:var(--success)">${change.toLocaleString()} sat</span>` :
+        `<span style="color:var(--danger)">Insufficient!</span>`;
+      if (exact) changeHtml = '<span class="badge badge-green">No change! ✓</span>';
+
+      card.innerHTML = `
+        <div class="strategy-name">${s.name}</div>
+        <div class="strategy-desc">${s.desc}</div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;">
+          <div class="row between"><span style="color:var(--text-muted)">Inputs</span><span class="mono">${selected.length} UTXOs</span></div>
+          <div class="row between"><span style="color:var(--text-muted)">Tx size</span><span class="mono">${sz} vB</span></div>
+          <div class="row between"><span style="color:var(--text-muted)">Fee</span><span class="mono" style="color:var(--warning)">${feeSats.toLocaleString()} sat</span></div>
+          <div class="row between"><span style="color:var(--text-muted)">Change</span>${changeHtml}</div>
+        </div>
+        <div style="margin-top:10px">
+          ${selected.map(u=>`<span class="badge badge-gray" style="margin:2px;font-size:9px">${satsToDisplayShort(u.valueSats)}</span>`).join('')}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        State.coinSelectionStrategy = s.id;
+        stGrid.querySelectorAll('.strategy-card').forEach(c=>c.classList.remove('active'));
+        card.classList.add('active');
+      });
+      stGrid.appendChild(card);
+    });
+  }
+
+  renderStrategies();
+  amtCard.querySelector('#cs-amount').addEventListener('input', renderStrategies);
+  amtCard.querySelector('#cs-feerate').addEventListener('input', () => { State.feeRate = parseInt(document.getElementById('cs-feerate').value)||10; renderStrategies(); updateStatusBar(); });
+
+  if (State.mode === 'learn') {
+    const explainer = el('div','card');
+    explainer.innerHTML = `<div class="card-title">Strategy Details</div>
+      <div id="strategy-detail" style="font-size:13px;color:var(--text-secondary)">Click a strategy card to select it. Branch & Bound (BnB) is what Bitcoin Core uses — it searches for an exact match to eliminate the change output, saving fees and improving privacy by leaving no change fingerprint.</div>`;
+    page.appendChild(explainer);
+  }
+
+  return page;
+}
+
+// ===== PAGE: TX BUILDER =====
+function txBuilder() {
+  const page = el('div','page fade-in');
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Build Transaction</div><div class="page-desc">Manually construct and broadcast a simulated transaction</div>`}),
+    learnBanner('Transaction Construction',
+      'A Bitcoin transaction consumes UTXOs (inputs) and creates new UTXOs (outputs). You must select which coins to spend, set the recipient, and pay a fee to miners. The fee is the difference between input total and output total — there is no explicit fee field.')
+  );
+
+  let activeTab = 'select';
+  const tabs = el('div','tabs');
+  const tabItems = [
+    { id:'select', label:'① Select Inputs' },
+    { id:'outputs', label:'② Set Outputs' },
+    { id:'preview', label:'③ Preview & Sign' },
+  ];
+  tabItems.forEach(t => {
+    const tab = el('div',`tab${activeTab===t.id?' active':''}`);
+    tab.textContent = t.label;
+    tab.dataset.tab = t.id;
+    tab.addEventListener('click', () => {
+      activeTab = t.id;
+      tabs.querySelectorAll('.tab').forEach(tb=>tb.classList.remove('active'));
+      tab.classList.add('active');
+      renderTabContent(t.id);
+    });
+    tabs.appendChild(tab);
+  });
+  page.appendChild(tabs);
+
+  const tabContent = el('div','');
+  tabContent.id = 'tab-content';
+  page.appendChild(tabContent);
+
+  function renderTabContent(tab) {
+    tabContent.innerHTML = '';
+    if (tab === 'select') renderSelectInputs();
+    else if (tab === 'outputs') renderSetOutputs();
+    else if (tab === 'preview') renderPreview();
+  }
+
+  function renderSelectInputs() {
+    const available = State.utxos.filter(u=>!u.spent);
+
+    if (State.mode === 'learn') {
+      const explain = el('div','explain-card');
+      explain.innerHTML = `<div class="explain-title">Select UTXOs as Inputs</div>
+        <div class="explain-body">Check the UTXOs you want to spend. You must cover the payment amount + fees. Each UTXO you add increases transaction size (and thus fees). Unconfirmed UTXOs carry extra risk.</div>`;
+      tabContent.appendChild(explain);
+    }
+
+    // Auto-select button
+    const autoRow = el('div','row between');
+    autoRow.style.marginBottom = '12px';
+    autoRow.innerHTML = `<div style="font-size:12px;color:var(--text-muted)">Select UTXOs manually or use auto-select</div>`;
+    const autoBtn = el('button','btn btn-secondary');
+    autoBtn.textContent = `Auto (${State.coinSelectionStrategy.charAt(0).toUpperCase()+State.coinSelectionStrategy.slice(1)})`;
+    autoBtn.addEventListener('click', () => {
+      const amount = State.txDraft.amountSats || 0;
+      if (!amount) { showToast('Set payment amount first (Step 2)', 'warning'); return; }
+      const { selected } = coinSelect(State.coinSelectionStrategy, amount, State.feeRate);
+      State.selectedUtxoIds = new Set(selected.map(utxoId));
+      renderSelectInputs();
+    });
+    autoRow.appendChild(autoBtn);
+    tabContent.appendChild(autoRow);
+
+    const table = el('table','data-table');
+    table.innerHTML = `<thead><tr>
+      <th>✓</th><th>Amount</th><th>Type</th><th>Conf</th><th>Address</th><th>Flags</th>
+    </tr></thead>`;
+    const tbody = el('tbody','');
+
+    available.sort((a,b)=>b.valueSats-a.valueSats).forEach(u => {
+      const uid = utxoId(u);
+      const dust = isDust(u, State.feeRate);
+      const sel = State.selectedUtxoIds.has(uid);
+      const tr = el('tr','');
+      if (sel) tr.classList.add('selected');
+
+      const flags = [];
+      if (dust) flags.push('<span class="badge badge-red" style="font-size:9px">Dust</span>');
+      if (u.confirmations===0) flags.push('<span class="badge badge-amber" style="font-size:9px">Unconf</span>');
+
+      tr.innerHTML = `
+        <td><input type="checkbox" ${sel?'checked':''} style="accent-color:var(--accent);cursor:pointer"></td>
+        <td><span class="mono" style="color:var(--btc)">${satsToDisplay(u.valueSats)}</span></td>
+        <td><span class="badge badge-purple">${u.scriptType}</span></td>
+        <td><span class="mono" style="font-size:11px">${u.confirmations}</span></td>
+        <td><span class="hash hash-short">${u.address}</span></td>
+        <td>${flags.join('')||'—'}</td>
+      `;
+      const cb = tr.querySelector('input[type=checkbox]');
+      function toggle() {
+        if (State.selectedUtxoIds.has(uid)) State.selectedUtxoIds.delete(uid);
+        else State.selectedUtxoIds.add(uid);
+        cb.checked = State.selectedUtxoIds.has(uid);
+        tr.classList.toggle('selected', State.selectedUtxoIds.has(uid));
+        updateSelSummary();
+      }
+      tr.addEventListener('click', e => { if (e.target !== cb) toggle(); });
+      cb.addEventListener('change', toggle);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    tabContent.appendChild(table);
+
+    const summary = el('div','');
+    summary.id = 'sel-summary';
+    summary.style.cssText = 'margin-top:12px;padding:10px 14px;background:var(--bg-surface-1);border-radius:var(--radius-md);font-size:12px;';
+    tabContent.appendChild(summary);
+
+    function updateSelSummary() {
+      const selUtxos = available.filter(u=>State.selectedUtxoIds.has(utxoId(u)));
+      const selTotal = selUtxos.reduce((s,u)=>s+u.valueSats,0);
+      const { vbytes } = selUtxos.length > 0 ? calcTxSize(selUtxos, 1) : { vbytes:0 };
+      const feeEst = Math.ceil(vbytes * State.feeRate);
+      summary.innerHTML = `
+        <div class="row between" style="gap:24px">
+          <span>Selected: <strong class="mono">${selUtxos.length} UTXOs</strong></span>
+          <span>Total input: <strong class="mono" style="color:var(--btc)">${selTotal.toLocaleString()} sat</strong></span>
+          <span>Est. size: <strong class="mono">${vbytes} vB</strong></span>
+          <span>Est. fee: <strong class="mono" style="color:var(--warning)">${feeEst.toLocaleString()} sat</strong></span>
+        </div>`;
+    }
+    updateSelSummary();
+  }
+
+  function renderSetOutputs() {
+    if (State.mode === 'learn') {
+      const explain = el('div','explain-card');
+      explain.innerHTML = `<div class="explain-title">Define Transaction Outputs</div>
+        <div class="explain-body">Outputs define where the bitcoin goes. You'll typically have 2 outputs: one to the recipient and one change output back to yourself. The fee is the unaccounted difference — make sure your inputs cover amount + fee!</div>`;
+      tabContent.appendChild(explain);
+    }
+
+    const selUtxos = State.utxos.filter(u=>!u.spent&&State.selectedUtxoIds.has(utxoId(u)));
+    const inputTotal = selUtxos.reduce((s,u)=>s+u.valueSats,0);
+
+    const form = el('div','');
+    form.innerHTML = `
+      <div class="input-group">
+        <label class="input-label">Recipient Address</label>
+        <select class="input-field" id="tx-recipient-sel">
+          <option value="">— choose recipient —</option>
+          ${RECIPIENT_ADDRESSES.map(r=>`<option value="${r.address}" ${State.txDraft.recipientAddr===r.address?'selected':''}>${r.label}</option>`).join('')}
+        </select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">Amount (sats)</label>
+        <div class="num-input-row">
+          <input class="input-field" id="tx-amount" type="number" value="${State.txDraft.amountSats||0}" min="1" placeholder="0">
+          <span class="num-unit">sat</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:4px" id="tx-btc-display">= ${satsToDisplay(State.txDraft.amountSats||0)} BTC</div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">Fee Rate</label>
+        <input type="range" class="fee-slider" id="tx-feerate" min="1" max="100" value="${State.feeRate}">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px">
+          <span>Economy (1)</span>
+          <span id="tx-feerate-val" style="color:var(--accent)">${State.feeRate} sat/vB</span>
+          <span>Urgent (100)</span>
+        </div>
+      </div>
+    `;
+    tabContent.appendChild(form);
+
+    const calcCard = el('div','card');
+    calcCard.id = 'tx-calc';
+    tabContent.appendChild(calcCard);
+
+    function updateCalc() {
+      const amount = parseInt(document.getElementById('tx-amount')?.value)||0;
+      const fr = parseInt(document.getElementById('tx-feerate')?.value)||State.feeRate;
+      State.txDraft.amountSats = amount;
+      State.feeRate = fr;
+      document.getElementById('tx-feerate-val').textContent = fr + ' sat/vB';
+      document.getElementById('tx-btc-display').textContent = `= ${satsToDisplay(amount)} BTC`;
+      updateStatusBar();
+
+      const { vbytes } = selUtxos.length>0 ? calcTxSize(selUtxos,1) : { vbytes:200 };
+      const fee = Math.ceil(vbytes * fr);
+      const change = inputTotal - amount - fee;
+      const dust = change > 0 && change < (DUST_THRESHOLDS['P2WPKH']||294);
+
+      let changeColor = 'var(--success)';
+      let changeNote = '';
+      if (change < 0) { changeColor = 'var(--danger)'; changeNote = '⚠️ Insufficient funds!'; }
+      else if (change === 0) { changeColor = 'var(--success)'; changeNote = '✓ Perfect — no change output needed'; }
+      else if (dust) { changeColor = 'var(--warning)'; changeNote = '⚠️ Change below dust threshold — will be added to fee'; }
+
+      calcCard.innerHTML = `<div class="card-title">Transaction Summary</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+          <div class="row between"><span style="color:var(--text-muted)">Input total</span><span class="mono" style="color:var(--btc)">${inputTotal.toLocaleString()} sat</span></div>
+          <div class="row between"><span style="color:var(--text-muted)">Payment</span><span class="mono">− ${amount.toLocaleString()} sat</span></div>
+          <div class="row between"><span style="color:var(--text-muted)">Mining fee (${vbytes} vB × ${fr} sat/vB)</span><span class="mono" style="color:var(--warning)">− ${fee.toLocaleString()} sat</span></div>
+          <div style="height:1px;background:var(--border)"></div>
+          <div class="row between"><span style="color:var(--text-muted)">Change back</span><span class="mono" style="color:${changeColor}">${change >= 0 ? change.toLocaleString()+' sat' : '('+Math.abs(change).toLocaleString()+' short)'}</span></div>
+          ${changeNote ? `<div style="font-size:11px;color:${changeColor}">${changeNote}</div>` : ''}
+        </div>`;
+    }
+
+    form.querySelector('#tx-recipient-sel').addEventListener('change', e => { State.txDraft.recipientAddr = e.target.value; });
+    form.querySelector('#tx-amount').addEventListener('input', updateCalc);
+    form.querySelector('#tx-feerate').addEventListener('input', updateCalc);
+    updateCalc();
+  }
+
+  function renderPreview() {
+    const selUtxos = State.utxos.filter(u=>!u.spent&&State.selectedUtxoIds.has(utxoId(u)));
+    const inputTotal = selUtxos.reduce((s,u)=>s+u.valueSats,0);
+    const { vbytes } = selUtxos.length>0 ? calcTxSize(selUtxos,1) : { vbytes:200 };
+    const fee = Math.ceil(vbytes * State.feeRate);
+    const amount = State.txDraft.amountSats || 0;
+    const change = inputTotal - amount - fee;
+    const canBroadcast = selUtxos.length>0 && amount>0 && change>=0 && State.txDraft.recipientAddr;
+
+    if (State.mode === 'learn') {
+      tabContent.appendChild(learnBanner('Transaction Animation',
+        'Watch how your UTXOs flow: inputs on the left are consumed, outputs on the right are created. The fee "disappears" — it goes to the miner who mines this block.'));
+    }
+
+    // TX animation
+    const anim = el('div','anim-area');
+    anim.id = 'tx-anim';
+    tabContent.appendChild(anim);
+    renderTxAnimation(anim, selUtxos, amount, fee, change);
+
+    if (State.mode === 'engineer') {
+      const raw = el('div','card');
+      raw.innerHTML = `<div class="card-title">Raw Transaction Data</div>
+        <pre style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);overflow-x:auto;line-height:1.7">{
+  "version": 2,
+  "locktime": 0,
+  "inputs": [
+${selUtxos.map(u=>`    { "txid": "${u.txid}", "vout": ${u.vout}, "sequence": "0xFFFFFFFE" }`).join(',\n')}
+  ],
+  "outputs": [
+    { "value": ${amount}, "scriptPubKey": "&lt;${addrType(State.txDraft.recipientAddr||'bc1q...')}&gt;" }${change>0?`,
+    { "value": ${change}, "scriptPubKey": "&lt;P2WPKH change&gt;" }`:''}
+  ],
+  "vbytes": ${vbytes},
+  "feeSats": ${fee}
+}</pre>`;
+      tabContent.appendChild(raw);
+    }
+
+    // Broadcast button
+    const broadcastCard = el('div','card');
+    let warnHtml = '';
+    if (!canBroadcast) {
+      const issues = [];
+      if (selUtxos.length===0) issues.push('No inputs selected');
+      if (!amount) issues.push('Amount is 0');
+      if (!State.txDraft.recipientAddr) issues.push('No recipient');
+      if (change<0) issues.push('Insufficient funds');
+      warnHtml = `<div class="banner banner-warning" style="margin-bottom:12px">⚠️ ${issues.join(' · ')}</div>`;
+    }
+    broadcastCard.innerHTML = `${warnHtml}<div class="row between" style="align-items:center">
+      <div>
+        <div style="font-weight:600;margin-bottom:4px">Ready to Broadcast?</div>
+        <div style="font-size:12px;color:var(--text-muted)">This will spend ${selUtxos.length} UTXO${selUtxos.length!==1?'s':''} and create ${change>0?2:1} output${change>0?'s':''}</div>
+      </div>
+      <button class="btn btn-primary" id="btn-broadcast" ${canBroadcast?'':'disabled'}>Broadcast →</button>
+    </div>`;
+    tabContent.appendChild(broadcastCard);
+
+    if (canBroadcast) {
+      broadcastCard.querySelector('#btn-broadcast').addEventListener('click', broadcastTx);
+    }
+  }
+
+  renderTabContent(activeTab);
+  return page;
+}
+
+function renderTxAnimation(container, inputs, amount, fee, change) {
+  container.innerHTML = '';
+  if (inputs.length === 0) {
+    container.innerHTML = '<div style="color:var(--text-muted);font-size:12px">Select inputs to preview</div>';
+    return;
+  }
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.setAttribute('width','100%'); svg.setAttribute('height','110');
+  const W = 680, H = 110;
+
+  // Inputs (left)
+  const inputH = Math.min(32, (H - 20) / inputs.length);
+  inputs.forEach((u, i) => {
+    const y = 10 + i * inputH + inputH/2;
+    const rect = document.createElementNS(svgNS,'rect');
+    rect.setAttribute('x','10'); rect.setAttribute('y', 10 + i*inputH);
+    rect.setAttribute('width','120'); rect.setAttribute('height',inputH-4);
+    rect.setAttribute('rx','4');
+    rect.setAttribute('fill','rgba(139,92,246,0.2)');
+    rect.setAttribute('stroke','rgba(139,92,246,0.5)');
+    svg.appendChild(rect);
+
+    const t = document.createElementNS(svgNS,'text');
+    t.setAttribute('x','70'); t.setAttribute('y', 10 + i*inputH + inputH/2 + 4);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('font-size','10'); t.setAttribute('fill','#a78bfa');
+    t.setAttribute('font-family','JetBrains Mono');
+    t.textContent = satsToDisplayShort(u.valueSats);
+    svg.appendChild(t);
+
+    // Arrow to center
+    const line = document.createElementNS(svgNS,'line');
+    line.setAttribute('x1','130'); line.setAttribute('y1', String(y));
+    line.setAttribute('x2','300'); line.setAttribute('y2','55');
+    line.setAttribute('stroke','rgba(139,92,246,0.3)'); line.setAttribute('stroke-width','1');
+    svg.appendChild(line);
+  });
+
+  // TX box
+  const txRect = document.createElementNS(svgNS,'rect');
+  txRect.setAttribute('x','300'); txRect.setAttribute('y','25');
+  txRect.setAttribute('width','80'); txRect.setAttribute('height','60');
+  txRect.setAttribute('rx','6'); txRect.setAttribute('fill','rgba(30,30,50,0.8)');
+  txRect.setAttribute('stroke','rgba(139,92,246,0.6)');
+  svg.appendChild(txRect);
+
+  const txLabel = document.createElementNS(svgNS,'text');
+  txLabel.setAttribute('x','340'); txLabel.setAttribute('y','52');
+  txLabel.setAttribute('text-anchor','middle'); txLabel.setAttribute('font-size','11');
+  txLabel.setAttribute('fill','#8b5cf6'); txLabel.setAttribute('font-family','Sora');
+  txLabel.textContent = 'TX'; svg.appendChild(txLabel);
+  const txLabel2 = document.createElementNS(svgNS,'text');
+  txLabel2.setAttribute('x','340'); txLabel2.setAttribute('y','65');
+  txLabel2.setAttribute('text-anchor','middle'); txLabel2.setAttribute('font-size','9');
+  txLabel2.setAttribute('fill','#6b7280'); txLabel2.setAttribute('font-family','Sora');
+  txLabel2.textContent = `${inputs.length} in`; svg.appendChild(txLabel2);
+
+  // Output lines
+  const outputs = [{ label: satsToDisplayShort(amount), color:'#22c55e', note:'recipient' }];
+  if (change > 0) outputs.push({ label: satsToDisplayShort(change), color:'#a78bfa', note:'change' });
+  if (fee > 0) outputs.push({ label: satsToDisplayShort(fee)+'⛏', color:'#f59e0b', note:'fee' });
+
+  outputs.forEach((out, i) => {
+    const y = 20 + i * 28;
+    const line = document.createElementNS(svgNS,'line');
+    line.setAttribute('x1','380'); line.setAttribute('y1','55');
+    line.setAttribute('x2','470'); line.setAttribute('y2', String(y+10));
+    line.setAttribute('stroke',out.color+'44'); line.setAttribute('stroke-width','1');
+    svg.appendChild(line);
+    if (out.note !== 'fee') {
+      const rect = document.createElementNS(svgNS,'rect');
+      rect.setAttribute('x','470'); rect.setAttribute('y',String(y));
+      rect.setAttribute('width','120'); rect.setAttribute('height','22');
+      rect.setAttribute('rx','4'); rect.setAttribute('fill',out.color+'22');
+      rect.setAttribute('stroke',out.color+'55'); svg.appendChild(rect);
+    }
+    const t = document.createElementNS(svgNS,'text');
+    t.setAttribute('x','530'); t.setAttribute('y',String(y+14));
+    t.setAttribute('text-anchor','middle'); t.setAttribute('font-size','10');
+    t.setAttribute('fill',out.color); t.setAttribute('font-family','JetBrains Mono');
+    t.textContent = out.label; svg.appendChild(t);
+    const nt = document.createElementNS(svgNS,'text');
+    nt.setAttribute('x','600'); nt.setAttribute('y',String(y+14));
+    nt.setAttribute('font-size','9'); nt.setAttribute('fill','#6b7280');
+    nt.textContent = out.note; svg.appendChild(nt);
+  });
+
+  container.appendChild(svg);
+}
+
+function broadcastTx() {
+  const selUtxos = State.utxos.filter(u=>!u.spent&&State.selectedUtxoIds.has(utxoId(u)));
+  const inputTotal = selUtxos.reduce((s,u)=>s+u.valueSats,0);
+  const { vbytes } = calcTxSize(selUtxos, 1);
+  const fee = Math.ceil(vbytes * State.feeRate);
+  const amount = State.txDraft.amountSats;
+  const change = inputTotal - amount - fee;
+  const txid = pseudoTxid();
+
+  // Spend inputs
+  selUtxos.forEach(u => { u.spent = true; u.spentInTxid = txid; });
+  State.selectedUtxoIds.clear();
+
+  // Create change output UTXO
+  if (change > 0) {
+    const changeUtxo = {
+      txid, vout: 1, valueSats: change,
+      address: State.txDraft.changeAddr,
+      scriptType: 'P2WPKH',
+      confirmations: 0, blockHeight: 0,
+      timestamp: Date.now()/1000, spent: false, spentInTxid: null,
+    };
+    State.utxos.push(changeUtxo);
+  }
+
+  // History
+  State.txHistory.unshift({
+    txid, status:'unconfirmed', confirmations:0,
+    feeSats: fee, feeRate: State.feeRate, vbytes,
+    inputTotal, amountSent: amount, change,
+    timestamp: Date.now()/1000,
+  });
+
+  showToast(`Transaction broadcast! TXID: ${shortHash(txid)}`, 'success');
+  State.txDraft.amountSats = 0;
+  State.txDraft.recipientAddr = '';
+  navigate('tx-history');
+}
+
+// ===== PAGE: TX HISTORY =====
+function txHistory() {
+  const page = el('div','page fade-in');
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Transaction History</div><div class="page-desc">${State.txHistory.length} transactions in this session</div>`}),
+    learnBanner('Transaction History',
+      'Each transaction you broadcast creates a record here. In real Bitcoin, this history is public and stored on the blockchain forever. Here it\'s stored in memory and reset when you refresh.')
+  );
+
+  if (State.txHistory.length === 0) {
+    const empty = el('div','card');
+    empty.style.textAlign = 'center';
+    empty.style.padding = '60px';
+    empty.innerHTML = `<div style="font-size:32px;margin-bottom:12px">📭</div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:6px">No transactions yet</div>
+      <div style="font-size:12px;color:var(--text-muted)">Go to Build Transaction to create your first simulated TX</div>`;
+    page.appendChild(empty);
+    return page;
+  }
+
+  State.txHistory.forEach(tx => {
+    const card = el('div','card');
+    card.innerHTML = `
+      <div class="row between" style="margin-bottom:12px">
+        <div>
+          <div class="hash" style="font-size:12px;margin-bottom:4px">${shortHash(tx.txid)} <button class="copy-btn" onclick="copyToClipboard('${tx.txid}')">⎘</button></div>
+          <span class="badge badge-amber">Unconfirmed</span>
+        </div>
+        <div style="text-align:right">
+          <div class="mono" style="font-size:13px;color:var(--btc)">${satsToDisplay(tx.amountSent)} BTC</div>
+          <div style="font-size:11px;color:var(--text-muted)">Fee: ${tx.feeSats.toLocaleString()} sat · ${tx.vbytes} vB · ${tx.feeRate} sat/vB</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;font-size:12px;color:var(--text-muted)">
+        <span>Inputs: <strong>${tx.inputTotal.toLocaleString()} sat</strong></span>
+        <span>→</span>
+        <span>Sent: <strong>${tx.amountSent.toLocaleString()} sat</strong></span>
+        <span>+</span>
+        <span>Change: <strong>${tx.change.toLocaleString()} sat</strong></span>
+        <span>+</span>
+        <span>Fee: <strong>${tx.feeSats.toLocaleString()} sat</strong></span>
+      </div>
+    `;
+    page.appendChild(card);
+  });
+  return page;
+}
+
+// ===== PAGE: PRIVACY ANALYZER =====
+function privacy() {
+  const page = el('div','page fade-in');
+  const { score, reasons } = calcPrivacyScore();
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Privacy Analyzer</div><div class="page-desc">How much does your UTXO set reveal?</div>`}),
+    learnBanner('Bitcoin and Privacy',
+      'Bitcoin is pseudonymous, not anonymous. The blockchain is public — anyone can see every transaction. Your UTXO set can reveal transaction history, wallet balance, and link your addresses together. Common heuristics used by chain analysis firms are checked here.')
+  );
+
+  // Score card
+  const scoreCard = el('div','card');
+  let scoreColor = 'var(--success)';
+  let scoreLabel = 'Good';
+  if (score < 60) { scoreColor = 'var(--danger)'; scoreLabel = 'Poor'; }
+  else if (score < 80) { scoreColor = 'var(--warning)'; scoreLabel = 'Fair'; }
+  scoreCard.innerHTML = `
+    <div class="card-title">Privacy Score</div>
+    <div style="display:flex;align-items:center;gap:24px">
+      <div style="font-size:56px;font-weight:700;font-family:var(--font-mono);color:${scoreColor}">${score}</div>
+      <div>
+        <div style="font-size:18px;font-weight:600;color:${scoreColor}">${scoreLabel}</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">out of 100</div>
+        <div class="progress-bar-wrap" style="width:160px;margin-top:8px"><div class="progress-bar-fill" style="width:${score}%;background:${scoreColor}"></div></div>
+      </div>
+    </div>
+  `;
+  page.appendChild(scoreCard);
+
+  // Issues
+  const issuesCard = el('div','card');
+  issuesCard.innerHTML = '<div class="card-title">Privacy Issues Found</div>';
+  if (reasons.length === 0) {
+    issuesCard.innerHTML += '<div style="color:var(--success);font-size:13px">✓ No significant privacy issues detected</div>';
+  } else {
+    reasons.forEach(r => {
+      const row = el('div','row between');
+      row.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;';
+      row.innerHTML = `<span>${r.issue}</span><span style="color:var(--danger);font-family:var(--font-mono)">${r.impact} pts</span>`;
+      issuesCard.appendChild(row);
+    });
+  }
+  page.appendChild(issuesCard);
+
+  // Heuristics
+  const utxos = State.utxos.filter(u=>!u.spent);
+  const hCard = el('div','card');
+  hCard.innerHTML = '<div class="card-title">Chain Analysis Heuristics</div>';
+
+  const heuristics = [
+    {
+      name: 'Common Input Ownership (CIOH)',
+      detail: 'All inputs in a transaction are assumed to belong to the same wallet.',
+      affected: State.txHistory.length > 0,
+    },
+    {
+      name: 'Address Reuse',
+      detail: 'Reusing an address links all transactions to that address together.',
+      affected: utxos.some(u=>isAddressReused(u.address)),
+    },
+    {
+      name: 'Change Output Detection',
+      detail: 'The output with the "odd" amount or same script type as inputs is often the change.',
+      affected: utxos.length > 1,
+    },
+    {
+      name: 'Script Type Fingerprinting',
+      detail: 'Mixed script types in one wallet reveal transaction structure.',
+      affected: new Set(utxos.map(u=>u.scriptType)).size > 1,
+    },
+  ];
+  heuristics.forEach(h => {
+    const row = el('div','');
+    row.style.cssText = 'padding:10px 0;border-bottom:1px solid var(--border-subtle);';
+    row.innerHTML = `<div class="row between" style="margin-bottom:4px">
+        <span style="font-size:13px;font-weight:500">${h.name}</span>
+        <span class="badge ${h.affected?'badge-amber':'badge-green'}">${h.affected?'Applies':'Safe'}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted)">${h.detail}</div>`;
+    hCard.appendChild(row);
+  });
+  page.appendChild(hCard);
+
+  return page;
+}
+
+// ===== PAGE: FEE ESTIMATOR =====
+function feeEstimator() {
+  const page = el('div','page fade-in');
+  append(page,
+    el('div','page-header',{html:`<div class="page-title">Fee Estimator</div><div class="page-desc">Understand how transaction size and fee rate interact</div>`}),
+    learnBanner('How Bitcoin Fees Work',
+      'Fees are calculated as: <strong>fee = size_in_vbytes × fee_rate_sat_per_vbyte</strong>. Miners prioritize transactions with higher fee rates. SegWit (P2WPKH, P2TR) inputs are cheaper because witness data gets a discount in vbyte calculation.')
+  );
+
+  const calcCard = el('div','card');
+  calcCard.innerHTML = `<div class="card-title">Fee Calculator</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+      <div class="input-group" style="margin:0">
+        <label class="input-label">Inputs</label>
+        <input class="input-field" id="fe-inputs" type="number" value="2" min="1" max="20">
+      </div>
+      <div class="input-group" style="margin:0">
+        <label class="input-label">Outputs</label>
+        <input class="input-field" id="fe-outputs" type="number" value="2" min="1" max="20">
+      </div>
+      <div class="input-group" style="margin:0">
+        <label class="input-label">Input Script Type</label>
+        <select class="input-field" id="fe-script">
+          ${Object.keys(INPUT_SIZES).map(t=>`<option value="${t}" ${t==='P2WPKH'?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="input-group" style="margin:0">
+        <label class="input-label">Fee Rate (sat/vB)</label>
+        <input class="input-field" id="fe-feerate" type="number" value="${State.feeRate}" min="1">
+      </div>
+    </div>
+    <div id="fe-result"></div>`;
+  page.appendChild(calcCard);
+
+  function updateFeeCalc() {
+    const nIn = parseInt(document.getElementById('fe-inputs')?.value)||1;
+    const nOut = parseInt(document.getElementById('fe-outputs')?.value)||2;
+    const stype = document.getElementById('fe-script')?.value||'P2WPKH';
+    const fr = parseInt(document.getElementById('fe-feerate')?.value)||State.feeRate;
+
+    const mockInputs = Array(nIn).fill({ scriptType: stype });
+    const { vbytes, weight, nonWitnessBytes, witnessBytes } = calcTxSize(mockInputs, nOut);
+    const feeSats = Math.ceil(vbytes * fr);
+
+    const res = document.getElementById('fe-result');
+    if (!res) return;
+    res.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="stat-card"><div class="stat-label">Transaction Size</div><div class="stat-value mono">${vbytes} <span style="font-size:14px;color:var(--text-muted)">vB</span></div><div class="stat-sub">${weight} WU weight</div></div>
+        <div class="stat-card"><div class="stat-label">Estimated Fee</div><div class="stat-value mono" style="color:var(--warning)">${feeSats.toLocaleString()}</div><div class="stat-sub">satoshis</div></div>
+        <div class="stat-card"><div class="stat-label">Non-witness bytes</div><div class="stat-value mono" style="font-size:18px">${nonWitnessBytes}</div></div>
+        <div class="stat-card"><div class="stat-label">Witness bytes</div><div class="stat-value mono" style="font-size:18px">${witnessBytes} <span style="font-size:12px;color:var(--text-muted)">(×0.25)</span></div></div>
+      </div>
+    `;
+  }
+
+  calcCard.querySelectorAll('input, select').forEach(inp => inp.addEventListener('input', updateFeeCalc));
+  updateFeeCalc();
+
+  // Fee rate presets
+  const presetsCard = el('div','card');
+  presetsCard.innerHTML = `<div class="card-title">Mempool Fee Tiers (Simulated)</div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+      ${[
+        { label:'Low Priority / No Rush', rate:'1–3', time:'Could take hours to days', badge:'badge-gray' },
+        { label:'Economy',                rate:'5–10',  time:'~30 min to 2 hours',       badge:'badge-gray' },
+        { label:'Normal',                 rate:'15–30', time:'Next 1–3 blocks (~10–30 min)', badge:'badge-green' },
+        { label:'Priority',               rate:'50–100',time:'Next block (~10 min)',         badge:'badge-purple' },
+      ].map(p=>`<div class="row between" style="padding:8px;background:var(--bg-surface-1);border-radius:6px">
+        <div><span class="badge ${p.badge}" style="margin-right:8px">${p.rate} sat/vB</span>${p.label}</div>
+        <div style="font-size:11px;color:var(--text-muted)">${p.time}</div>
+      </div>`).join('')}
+    </div>`;
+  page.appendChild(presetsCard);
+
+  return page;
+}
+
+// ===== PAGE: LEARN UTXO MODEL =====
+function learnUtxo() {
+  const page = el('div','page fade-in');
+  page.innerHTML = `
+    <div class="page-header">
+      <div class="page-title">The UTXO Model</div>
+      <div class="page-desc">Bitcoin's fundamental accounting system, explained</div>
+    </div>
+    <div class="explain-card">
+      <div class="explain-icon">🏦</div>
+      <div class="explain-title">Not like a bank balance</div>
+      <div class="explain-body">A bank stores "Alice has $500." Bitcoin stores <em>specific coins</em> that Alice controls. Every coin has a history — you can trace it back to when it was first mined.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">UTXO Lifecycle</div>
+      <div style="display:flex;flex-direction:column;gap:0;">
+        ${[
+          { step:'1', icon:'⛏️', title:'Created (Coinbase)', desc:'Every UTXO originates from a miner reward or as the output of a previous transaction.'},
+          { step:'2', icon:'📦', title:'Unspent (In UTXO Set)', desc:'The UTXO sits in the global UTXO set — a database of all spendable outputs. Your wallet balance = sum of your UTXOs.'},
+          { step:'3', icon:'✍️', title:'Selected as Input', desc:'When you send bitcoin, you select UTXOs to spend. You must use the full UTXO — no partial spending.'},
+          { step:'4', icon:'💥', title:'Consumed (Spent)', desc:'The spent UTXO is removed from the UTXO set permanently. It cannot be used again.'},
+          { step:'5', icon:'🆕', title:'New UTXOs Created', desc:'The transaction creates new outputs: one to the recipient, one change back to you. These become new UTXOs.'},
+        ].map(s=>`<div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-subtle)">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent-subtle);border:1px solid rgba(139,92,246,0.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent);flex-shrink:0">${s.step}</div>
+          <div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:3px">${s.icon} ${s.title}</div>
+            <div style="font-size:12px;color:var(--text-muted)">${s.desc}</div>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Key Properties of UTXOs</div>
+      ${[
+        { prop:'Indivisible', desc:'A UTXO must be fully consumed. To spend 0.05 BTC from a 0.10 BTC UTXO, you spend the whole thing and receive 0.049... BTC back as change.' },
+        { prop:'Discrete', desc:'UTXOs are individual coins, not a continuous balance. You might have 12 UTXOs or 1, each worth different amounts.' },
+        { prop:'Ownerless by default', desc:'UTXOs are controlled by scripts (locking conditions), not usernames. Anyone who can satisfy the script can spend it.' },
+        { prop:'Publicly visible', desc:'The entire UTXO set is public. Anyone running a Bitcoin node can see all unspent outputs, though addresses are pseudonymous.' },
+      ].map(p=>`<div style="padding:10px 0;border-bottom:1px solid var(--border-subtle)">
+        <span class="badge badge-purple" style="margin-bottom:6px">${p.prop}</span>
+        <div style="font-size:12px;color:var(--text-secondary)">${p.desc}</div>
+      </div>`).join('')}
+    </div>
+  `;
+  return page;
+}
+
+// ===== PAGE: LEARN SCRIPT TYPES =====
+function learnScript() {
+  const page = el('div','page fade-in');
+  const scripts = [
+    { type:'P2PKH', name:'Pay-to-Public-Key-Hash', era:'Legacy (1970s–)', addr:'1...', inputSize:148, desc:'The original Bitcoin script. Requires a signature and public key. Still widely used but larger than SegWit alternatives.', pros:'Universal support', cons:'Larger, higher fees' },
+    { type:'P2SH', name:'Pay-to-Script-Hash', era:'BIP16 (2012)', addr:'3...', inputSize:297, desc:'Allows complex scripts (like multisig) behind a hash. The redeemScript is revealed only when spending.', pros:'Multisig, flexible scripts', cons:'Larger inputs for complex scripts' },
+    { type:'P2WPKH', name:'Native SegWit (v0)', era:'BIP141 (2017)', addr:'bc1q...', inputSize:68, desc:'The most common modern format. Witness data gets a 75% fee discount. Significantly cheaper than P2PKH.', pros:'Cheapest common type, ~40% fee savings', cons:'Not supported by very old wallets' },
+    { type:'P2WSH', name:'Native SegWit Script (v0)', era:'BIP141 (2017)', addr:'bc1q... (32-byte)', inputSize:105, desc:'SegWit version of P2SH. Cheaper multisig and complex scripts with witness discount.', pros:'Cheap multisig', cons:'Longer addresses' },
+    { type:'P2TR', name:'Taproot', era:'BIP340-342 (2021)', addr:'bc1p...', inputSize:57.5, desc:'The newest format. Key-path spends look identical regardless of script complexity. Best privacy and comparable fees to P2WPKH.', pros:'Best privacy, flexible, future-proof', cons:'Newest, less ecosystem support' },
+  ];
+
+  const header = el('div','page-header');
+  header.innerHTML = '<div class="page-title">Bitcoin Script Types</div><div class="page-desc">How UTXOs are locked and unlocked</div>';
+  page.appendChild(header);
+
+  const intro = learnBanner('How Scripts Work',
+    'Every UTXO has a <strong>locking script</strong> (scriptPubKey) that defines the conditions to spend it. To spend, you provide an <strong>unlocking script</strong> (scriptSig or witness) that satisfies those conditions. Script types define the format of these scripts.');
+  if (intro) page.appendChild(intro);
+
+  scripts.forEach(s => {
+    const card = el('div','card');
+    const inpSize = INPUT_SIZES[s.type];
+    const vbytes = inpSize.nonWitness + inpSize.witness / 4;
+    card.innerHTML = `
+      <div class="row between" style="margin-bottom:8px">
+        <div>
+          <span class="badge badge-purple" style="margin-right:8px;font-size:11px">${s.type}</span>
+          <strong>${s.name}</strong>
+        </div>
+        <span class="badge badge-gray">${s.era}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">${s.desc}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:11px;margin-bottom:10px">
+        <div><span style="color:var(--text-muted)">Address prefix</span><br><code style="font-family:var(--font-mono);color:var(--btc)">${s.addr}</code></div>
+        <div><span style="color:var(--text-muted)">Input vbytes</span><br><code style="font-family:var(--font-mono);color:var(--accent)">${vbytes.toFixed(1)} vB</code></div>
+        <div><span style="color:var(--text-muted)">Raw bytes</span><br><code style="font-family:var(--font-mono);color:var(--text-muted)">${inpSize.nonWitness}B + ${inpSize.witness}W</code></div>
+      </div>
+      <div style="display:flex;gap:12px;font-size:11px">
+        <div style="color:var(--success)">✓ ${s.pros}</div>
+        <div style="color:var(--danger)">✗ ${s.cons}</div>
+      </div>
+    `;
+    page.appendChild(card);
+  });
+
+  if (State.mode === 'engineer') {
+    const techCard = el('div','card');
+    techCard.innerHTML = `<div class="card-title">Witness Weight Discount</div>
+      <pre style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);line-height:1.7">// SegWit transaction weight calculation
+weight = (non_witness_bytes × 4) + witness_bytes
+vbytes = ceil(weight / 4)
+
+// P2WPKH example (1 input, 2 outputs):
+non_witness = 10 (overhead) + 41 (input) + 31+31 (outputs) = 113B
+witness     = 107B
+weight      = 113×4 + 107 = 559 WU
+vbytes      = ceil(559/4) = 140 vB
+
+// P2PKH same structure:
+non_witness = 10 + 148 + 34+34 = 226B
+weight      = 226×4 = 904 WU
+vbytes      = 226 vB  // ~61% more expensive</pre>`;
+    page.appendChild(techCard);
+  }
+
+  return page;
+}
+
+// ===== INSPECTOR =====
+function showInspector(u) {
+  const body = document.getElementById('inspector-body');
+  const hint = document.getElementById('inspector-hint');
+  if (!u) { body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)"><div style="font-size:28px;margin-bottom:12px">🔍</div><div>Click any UTXO to inspect</div></div>'; hint.textContent = 'Select a UTXO'; return; }
+
+  hint.textContent = 'UTXO Details';
+  const dust = isDust(u, State.feeRate);
+  const reused = isAddressReused(u.address);
+  const inpS = INPUT_SIZES[u.scriptType]||INPUT_SIZES.P2WPKH;
+  const vbytes = inpS.nonWitness + inpS.witness/4;
+  const spendCost = Math.ceil(vbytes * State.feeRate);
+
+  let html = '';
+
+  if (State.mode === 'learn') {
+    html += `<div class="explain-card" style="margin-bottom:16px">
+      <div class="explain-title">About This UTXO</div>
+      <div class="explain-body">
+        ${dust ? '⚠️ This is a <strong>dust UTXO</strong> — it costs more in fees to spend than it\'s worth at current fee rates. ' : ''}
+        ${reused ? '🔓 This address has been <strong>reused</strong> — this links multiple transactions to the same address. ' : ''}
+        ${u.confirmations===0 ? '⏳ This UTXO is <strong>unconfirmed</strong> — it\'s in the mempool but not yet in a block. ' : ''}
+        This ${u.scriptType} UTXO is controlled by a script that requires a valid signature from the owner of address ${u.address.slice(0,10)}...
+      </div>
+    </div>`;
+  }
+
+  const fields = [
+    { key:'Value', val:`${satsToDisplay(u.valueSats)} BTC`, cls:'highlight' },
+    { key:'Satoshis', val:u.valueSats.toLocaleString() + ' sat', cls:'' },
+    { key:'Script Type', val:u.scriptType, cls:'accent' },
+    { key:'Confirmations', val:u.confirmations===0?'0 (Unconfirmed)':u.confirmations.toLocaleString(), cls:'' },
+    { key:'Block Height', val:u.blockHeight||'(pending)', cls:'' },
+    { key:'TXID', val:u.txid, cls:'' },
+    { key:'Output Index', val:u.vout, cls:'' },
+    { key:'Address', val:u.address, cls:'' },
+  ];
+
+  if (State.mode === 'engineer') {
+    fields.push(
+      { key:'scriptPubKey', val:u.scriptPubKey||'(simulated)', cls:'' },
+      { key:'Input size (non-witness)', val:inpS.nonWitness+' bytes', cls:'' },
+      { key:'Witness size', val:inpS.witness+' bytes', cls:'' },
+      { key:'Effective vbytes', val:vbytes.toFixed(2)+' vB', cls:'' },
+      { key:'Cost to spend @ '+State.feeRate+' sat/vB', val:spendCost+' sat', cls:dust?'danger':'' },
+      { key:'Dust threshold', val:(DUST_THRESHOLDS[u.scriptType]||294)+' sat', cls:'' },
+    );
+  }
+
+  html += fields.map(f=>`<div class="detail-row">
+    <div class="detail-key">${f.key}</div>
+    <div class="detail-val${f.cls?' '+f.cls:''}">${f.val}</div>
+  </div>`).join('');
+
+  // Flags
+  const flagHtml = [];
+  if (dust) flagHtml.push('<span class="badge badge-red">Dust</span>');
+  if (reused) flagHtml.push('<span class="badge badge-amber">Address Reused</span>');
+  if (u.confirmations===0) flagHtml.push('<span class="badge badge-amber">Unconfirmed</span>');
+  if (flagHtml.length) html += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${flagHtml.join('')}</div>`;
+
+  body.innerHTML = html;
+}
+
+function updateInspector() {
+  if (!State.selectedUtxoId) return;
+  const u = State.utxos.find(u=>utxoId(u)===State.selectedUtxoId);
+  if (u) showInspector(u);
+}
+
+function selectUtxo(uid) {
+  State.selectedUtxoId = State.selectedUtxoId === uid ? null : uid;
+}
+
+// ===== STATUS BAR =====
+function updateStatusBar() {
+  const total = totalBalance();
+  const conf = confirmedBalance();
+  const unconf = total - conf;
+  const utxos = State.utxos.filter(u=>!u.spent);
+
+  document.getElementById('sb-balance').textContent = satsToDisplay(total) + ' BTC';
+  document.getElementById('sb-utxos').textContent = utxos.length;
+  document.getElementById('sb-confirmed').textContent = satsToDisplay(conf) + ' BTC';
+  document.getElementById('sb-mode').textContent = State.mode === 'learn' ? 'Learn' : 'Engineer';
+  document.getElementById('sb-feerate').textContent = State.feeRate + ' sat/vB';
+}
+
+// ===== NAVIGATION =====
+function navigate(page) {
+  State.currentPage = page;
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.page === page);
+  });
+  render(page);
+}
+
+// ===== TOAST =====
+function showToast(msg, type='success') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast ' + type;
+  toast.style.display = 'block';
+  setTimeout(() => { toast.style.display = 'none'; }, 3500);
+}
+
+// ===== CLIPBOARD =====
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text).then(()=>showToast('Copied!','success'));
+}
+
+// ===== RESET =====
+function resetSimulation() {
+  State.utxos = DEFAULT_UTXOS.map(u=>({...u}));
+  State.txHistory = [];
+  State.selectedUtxoId = null;
+  State.selectedUtxoIds = new Set();
+  State.feeRate = 10;
+  State.blockHeight = 820441;
+  State.txDraft = { recipientAddr:'', recipientType:'P2WPKH', amountSats:0, changeAddr:'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', strategy:'largest', note:'' };
+  document.getElementById('block-num').textContent = State.blockHeight.toLocaleString();
+  showInspector(null);
+  showToast('Simulation reset to default state ↺', 'success');
+  navigate(State.currentPage);
+}
+
+// ===== INIT =====
+function init() {
+  State.utxos = DEFAULT_UTXOS.map(u=>({...u}));
+
+  // Mode toggle
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      State.mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('sb-mode').textContent = State.mode === 'learn' ? 'Learn' : 'Engineer';
+      render(State.currentPage);
+    });
+  });
+
+  // Sidebar navigation
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    item.addEventListener('click', () => navigate(item.dataset.page));
+  });
+
+  // Reset button
+  document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+
+  // Initial render
+  navigate('dashboard');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
